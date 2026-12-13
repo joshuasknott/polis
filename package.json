@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.5",
-    "convex": "^1.41.0",
+    "convex": "^1.51.2",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.21.0",
     "mammoth": "^1.12.0",
