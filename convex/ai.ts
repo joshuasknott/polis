@@ -6,30 +6,14 @@ import {
   PROVIDER_LIST,
   type ProviderId,
   type ChatMessage,
+  type ChatResponse,
 } from "./ai_providers";
 import { buildSystemPrompt, type CoThinkerStage } from "./ai_prompts";
-import { encrypt, decrypt } from "./ai_crypto";
+import { encrypt } from "./ai_crypto";
 import { callZaiProvider, validateZaiKey } from "./ai_zai";
 import { callGeminiProvider, validateGeminiKey } from "./ai_gemini";
 
-function getAppLevelKey(provider: ProviderId): string | null {
-  const envMap: Record<ProviderId, string> = {
-    zai: "ZAI_API_KEY",
-    gemini: "GEMINI_API_KEY",
-  };
-  return process.env[envMap[provider]] || null;
-}
-
-function getDefaultProvider(): { provider: ProviderId; model: string } {
-  const configuredProvider = process.env.AI_PROVIDER;
-  const provider: ProviderId =
-    configuredProvider === "gemini" || configuredProvider === "zai"
-      ? configuredProvider
-      : "zai";
-  const model =
-    process.env.AI_MODEL || PROVIDERS[provider]?.defaultModel || "glm-4-air";
-  return { provider, model };
-}
+import { getAppLevelKey, getDefaultProvider, resolveProviderKey } from "./providerAccess";
 
 function resolveProvider(provider?: string): ProviderId {
   if (provider === "zai" || provider === "gemini") return provider;
@@ -65,7 +49,7 @@ export const getProviderStatus = query({
     }
 
     const defaultConfig = getDefaultProvider();
-    const appKey = getAppLevelKey(defaultConfig.provider);
+    const appKey = getAppLevelKey(defaultConfig.provider, identity.tokenIdentifier);
     if (appKey) {
       return {
         configured: true,
@@ -84,10 +68,11 @@ export const getProviderStatus = query({
 
 export const listProviders = query({
   args: {},
-  handler: async () => {
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
     return PROVIDER_LIST.map((id) => {
       const config = PROVIDERS[id];
-      const appKeySet = !!getAppLevelKey(id);
+      const appKeySet = !!getAppLevelKey(id, identity?.tokenIdentifier);
       return {
         ...config,
         appKeyAvailable: appKeySet,
@@ -109,48 +94,22 @@ export const chat = action({
     stage: v.optional(v.string()),
     sources: v.optional(v.array(v.string())),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<ChatResponse & { label: "success" | "no-provider" | "error" }> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
 
     const targetProvider = resolveProvider(args.provider);
 
-    let apiKey: string | null = null;
-    let resolvedModel =
-      args.model || getDefaultProvider().model;
-
-    const encryptionKey = process.env.ENCRYPTION_KEY;
-
-    if (encryptionKey) {
-      const encrypted = await ctx.runQuery(
-        internal.ai_keys.internalGetEncryptedKey,
-        {
-          tokenIdentifier: identity.tokenIdentifier,
-          provider: targetProvider,
-        },
-      );
-      if (encrypted?.encryptedKey) {
-        try {
-          apiKey = await decrypt(encrypted.encryptedKey, encryptionKey);
-          resolvedModel =
-            args.model ||
-            encrypted.modelPreference ||
-            PROVIDERS[targetProvider]?.defaultModel ||
-            resolvedModel;
-        } catch {
-          // Decryption failed, fall through to app-level key
-        }
-      }
-    }
-
-    if (!apiKey) {
-      apiKey = getAppLevelKey(targetProvider);
-    }
+    const { apiKey, model: resolvedModel, saved: encrypted } = await resolveProviderKey(
+      ctx, identity.tokenIdentifier, targetProvider, args.model,
+    );
 
     if (!apiKey) {
       return {
         content:
-          "No AI provider is configured. Please add an API key in Settings, or ask your administrator to configure an app-level provider.",
+          encrypted
+            ? "Your saved provider key is unavailable. Please reconnect it in Settings."
+            : "No AI provider is configured. Please add an API key in Settings.",
         provider: targetProvider,
         model: "none",
         usage: { tokensIn: 0, tokensOut: 0 },

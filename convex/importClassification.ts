@@ -1,10 +1,10 @@
 "use node";
 
-import { action, type ActionCtx } from "./_generated/server";
+import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { PROVIDERS, type ProviderId, type ChatMessage } from "./ai_providers";
-import { decrypt } from "./ai_crypto";
+import { type ProviderId, type ChatMessage } from "./ai_providers";
+import { resolveProviderKey } from "./providerAccess";
 import { callZaiProvider } from "./ai_zai";
 import { callGeminiProvider } from "./ai_gemini";
 import { extractText } from "./ingestion/process";
@@ -150,46 +150,6 @@ function buildClassificationPrompt(
   );
 
   return parts.join("\n");
-}
-
-async function resolveProviderKey(
-  ctx: ActionCtx,
-  tokenIdentifier: string,
-): Promise<{
-  apiKey: string | null;
-  model: string;
-  provider: ProviderId;
-}> {
-  const configuredProvider = process.env.AI_PROVIDER;
-  const provider: ProviderId =
-    configuredProvider === "gemini" ? "gemini" : "zai";
-  const defaultModel =
-    process.env.AI_MODEL || PROVIDERS[provider]?.defaultModel || "glm-4-air";
-
-  const encryptionKey = process.env.ENCRYPTION_KEY;
-
-  if (encryptionKey) {
-    const encrypted = await ctx.runQuery(
-      internal.ai_keys.internalGetEncryptedKey,
-      { tokenIdentifier, provider },
-    );
-    if (encrypted?.encryptedKey) {
-      try {
-        const apiKey = await decrypt(encrypted.encryptedKey, encryptionKey);
-        const model = encrypted.modelPreference || defaultModel;
-        return { apiKey, model, provider };
-      } catch {
-        // Decryption failed — fall through to app-level key
-      }
-    }
-  }
-
-  const envMap: Record<ProviderId, string> = {
-    zai: "ZAI_API_KEY",
-    gemini: "GEMINI_API_KEY",
-  };
-  const apiKey = process.env[envMap[provider]] || null;
-  return { apiKey, model: defaultModel, provider };
 }
 
 async function callClassification(

@@ -5,11 +5,10 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import {
-  PROVIDERS,
   type ProviderId,
   type ChatMessage,
 } from "./ai_providers";
-import { decrypt } from "./ai_crypto";
+import { resolveProviderKey } from "./providerAccess";
 import { callZaiProvider } from "./ai_zai";
 import { callGeminiProvider } from "./ai_gemini";
 
@@ -477,42 +476,6 @@ Remember:
 - Mark uncertain extractions with "uncertain": true.
 - Omit fields that are not present — do NOT guess or fabricate.
 - Return ONLY the JSON object.`;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function resolveProviderKey(ctx: any, tokenIdentifier: string): Promise<{
-  apiKey: string | null;
-  model: string;
-  provider: ProviderId;
-}> {
-  const configuredProvider = process.env.AI_PROVIDER;
-  const provider: ProviderId =
-    configuredProvider === "gemini" ? "gemini" : "zai";
-  const defaultModel =
-    process.env.AI_MODEL || PROVIDERS[provider]?.defaultModel || "glm-4-air";
-
-  const encryptionKey = process.env.ENCRYPTION_KEY;
-
-  if (encryptionKey) {
-    const encrypted = await ctx.runQuery(
-      internal.ai_keys.internalGetEncryptedKey,
-      { tokenIdentifier, provider },
-    );
-    if (encrypted?.encryptedKey) {
-      try {
-        const apiKey = await decrypt(encrypted.encryptedKey, encryptionKey);
-        const model = encrypted.modelPreference || defaultModel;
-        return { apiKey, model, provider };
-      } catch {}
-    }
-  }
-
-  const envMap: Record<ProviderId, string> = {
-    zai: "ZAI_API_KEY",
-    gemini: "GEMINI_API_KEY",
-  };
-  const apiKey = process.env[envMap[provider]] || null;
-  return { apiKey, model: defaultModel, provider };
 }
 
 async function callExtractionAI(

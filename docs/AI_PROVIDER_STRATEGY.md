@@ -4,17 +4,17 @@
 
 ## Overview
 
-Polis supports runtime AI providers with a BYO (Bring Your Own) API key model and app-level fallback. The current implementation supports **z.ai / Zhipu GLM** (primary) and **Google Gemini** (secondary).
+Polis supports runtime AI providers with a BYO (Bring Your Own) API key model and explicit app funding. The current implementation supports **z.ai / Zhipu GLM** (primary) and **Google Gemini** (secondary).
 
 Polis provides powerful writing help — drafting, paraphrasing, critique, restructuring, revision — bounded by source-truth and labelling. Writing that claims to be source-backed must be source-backed. Fabricated citations, page numbers, authors, or catalog records are hard errors (never produced, never treated as valid). Insufficient evidence produces soft warnings, not user-blocking gates.
 
 ## Provider Resolution Order
 
 ```
-1. User BYO key for explicitly requested provider
-2. User BYO key for their default provider
-3. App-level env var (Convex environment variable)
-4. Safe no-provider fallback (returns message, no AI call)
+1. Resolve the requested provider or the configured default.
+2. If a connection exists, use only its decrypted, connected key. On failure, stop.
+3. Without a connection, allow the app key only for a funded identity and the default provider and model.
+4. Otherwise skip the paid call.
 ```
 
 ## Supported Providers
@@ -66,11 +66,7 @@ User Query → Provider Resolution → Key Decryption → Prompt Construction �
 
 ### Provider Resolution (in `convex/ai.ts`)
 
-1. If user is authenticated and has an `ENCRYPTION_KEY` configured:
-   - Look up `aiProviderConnections` for the requested provider
-   - Decrypt and use the BYO key
-2. Fall back to app-level Convex env var (`ZAI_API_KEY` or `GEMINI_API_KEY`)
-3. If neither is available, return a safe no-provider message
+Chat, gap analysis, source analysis, extraction and import classification use `convex/providerAccess.ts`. An authenticated user's saved connection takes precedence. A failed lookup, missing encryption key or decryption error cannot switch the payer. To sponsor a user without a saved connection, add the exact verified Convex `tokenIdentifier` to `POLIS_FUNDED_IDENTITIES` (comma separated). Leave the list empty to disable app funding. Sponsorship covers only the configured default provider and model. The provider key stays on the server.
 
 ## BYO API Key Management
 
@@ -130,6 +126,7 @@ Set via `npx convex env set` or the Convex dashboard:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
+| `POLIS_FUNDED_IDENTITIES` | Optional | Comma-separated Convex token identifiers. Empty by default. |
 | `ZAI_API_KEY` | Optional | App-level z.ai API key |
 | `GEMINI_API_KEY` | Optional | App-level Gemini API key |
 | `AI_PROVIDER` | Optional | Default provider: "zai" or "gemini" |
