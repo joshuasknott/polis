@@ -1,12 +1,8 @@
-# Polis
+# ![Polis — Source-backed coursework](.github/readme-cover.svg)
 
-Source-backed coursework workspace for students.
+Choose a module, import the reading list and connect each claim in a draft to the source that supports it. Polis brings assessment planning, evidence maps and revision into one coursework workspace.
 
-## What It Is
-
-Polis is an AI-native module operating system. A student creates a workspace with a module name, semester, and year, imports the material they already have, and Polis turns it into a command center for assessments, sources, evidence maps, drafting, and review.
-
-The core promise is simple: powerful writing help that stays connected to real uploaded sources. Polis can help plan, draft, critique, restructure, paraphrase, and revise, but it labels source support clearly and warns when evidence is thin.
+[Product Flow](#product-flow) · [Academic Integrity](#academic-integrity) · [Getting Started](#getting-started) · [Scripts](#scripts)
 
 ## Product Flow
 
