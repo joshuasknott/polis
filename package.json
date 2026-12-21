@@ -22,7 +22,7 @@
     "convex": "^1.41.0",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.21.0",
-    "mammoth": "^1.12.0",
+    "mammoth": "^1.12.3",
     "next": "^16.2.9",
     "pdf-parse": "^2.4.5",
     "react": "^19.2.7",
