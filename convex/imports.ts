@@ -597,6 +597,8 @@ export const applyFileToModule = mutation({
       throw new Error("Not found");
     }
 
+    if (file.sourceId) return file.sourceId;
+
     const sourceId: Id<"sources"> = await ctx.runMutation(
       internal.imports.internalCreateSourceForFile,
       {
