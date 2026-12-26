@@ -19,11 +19,11 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^7.5.5",
-    "convex": "^1.41.0",
+    "convex": "^1.51.2",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.21.0",
-    "mammoth": "^1.12.0",
-    "next": "^16.2.9",
+    "mammoth": "^1.12.3",
+    "next": "^16.5.1",
     "pdf-parse": "^2.4.5",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -44,6 +44,6 @@
     "tailwindcss": "^4.3.1",
     "tsx": "^4.21.0",
     "typescript": "^5",
-    "vitest": "^4.1.5"
+    "vitest": "^4.1.12"
   }
 }
