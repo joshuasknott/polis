@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { expect, test, describe, beforeEach } from "vitest";
+import { expect, test, describe, beforeEach, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import type { Id } from "./_generated/dataModel";
@@ -188,6 +188,91 @@ describe("import batches", () => {
       title: "Test Module",
       code: "T101",
     });
+  });
+
+  test("reapplying an import keeps the original source and citation chunk", async () => {
+    const user = asUser(t);
+    const batchId = await user.mutation(api.imports.createBatch, {
+      moduleId,
+      totalFiles: 1,
+    });
+    const text = "Fixture marker A";
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([text])));
+    const importedFileId = await user.mutation(api.imports.registerFile, {
+      batchId,
+      storageId,
+      fileName: "fixture.txt",
+    });
+
+    vi.useFakeTimers();
+    try {
+      const sourceId = await user.mutation(api.imports.applyFileToModule, {
+        importedFileId,
+      });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      const chunks = await user.query(api.sources.listChunks, { sourceId });
+      expect(chunks).toEqual([
+        expect.objectContaining({ sourceId, text, chunkIndex: 0, citationLabel: "p. 1" }),
+      ]);
+
+      const repeated = await user.mutation(api.imports.applyFileToModule, {
+        importedFileId,
+        title: "Replacement title",
+      });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(repeated).toBe(sourceId);
+      expect(await user.query(api.imports.getFile, { importedFileId })).toMatchObject({
+        sourceId,
+      });
+      expect(await user.query(api.sources.get, { sourceId })).toMatchObject({
+        importedFileId,
+        batchId,
+        moduleId,
+        storageId,
+        title: "fixture.txt",
+        status: "processed",
+      });
+      expect(await user.query(api.sources.listChunks, { sourceId })).toEqual(chunks);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a corrupt DOCX retains its import link without citable chunks", async () => {
+    const user = asUser(t);
+    const batchId = await user.mutation(api.imports.createBatch, {
+      moduleId,
+      totalFiles: 1,
+    });
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob(["invalid DOCX fixture"])),
+    );
+    const importedFileId = await user.mutation(api.imports.registerFile, {
+      batchId,
+      storageId,
+      fileName: "broken.docx",
+    });
+
+    vi.useFakeTimers();
+    try {
+      const sourceId = await user.mutation(api.imports.applyFileToModule, {
+        importedFileId,
+      });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(await user.query(api.sources.get, { sourceId })).toMatchObject({
+        importedFileId,
+        batchId,
+        storageId,
+        status: "failed",
+        errorMessage: expect.stringContaining("DOCX extraction failed"),
+      });
+      expect(await user.query(api.imports.getFile, { importedFileId })).toMatchObject({
+        sourceId,
+      });
+      expect(await user.query(api.sources.listChunks, { sourceId })).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("create batch and list", async () => {
